@@ -1,0 +1,10 @@
+# pnpm workspace definition. Mirrors the Gradle multi-module layout: the
+# frontend half of each backend module lives next to its Java sources.
+packages:
+  - "frontend/core"
+  - "frontend/shell"
+  - "plugins/*/frontend"
+# esbuild (a Vite dependency) ships a postinstall that fetches its native
+# binary; it must be allowed to run for Vite builds to work.
+allowBuilds:
+  esbuild: true

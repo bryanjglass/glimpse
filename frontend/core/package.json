@@ -1,0 +1,24 @@
+{
+  "name": "@glimpse/frontend-core",
+  "version": "0.1.0",
+  "description": "Glimpse frontend core: plugin host runtime and the plugin authoring API.",
+  "type": "module",
+  "files": ["dist"],
+  "main": "./dist/glimpse-frontend-core.js",
+  "module": "./dist/glimpse-frontend-core.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/glimpse-frontend-core.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json --emitDeclarationOnly && vite build",
+    "dev": "vite build --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^6.3.1"
+  }
+}

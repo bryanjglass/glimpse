@@ -1,1 +1,155 @@
-# glimpse
+# Glimpse
+
+A skeleton for a **plugin-based Spring Boot application where a single plugin
+JAR carries both its backend (controllers/services) and its frontend (compiled
+JS/CSS).** Drop the JAR on the classpath and the application gains an API *and*
+the UI that drives it — no frontend rebuild, no central registry to edit.
+
+It mirrors the backend's Spring Boot auto-configuration model on the frontend:
+the host discovers plugins at **runtime** from the classpath, exactly the way
+Spring discovers auto-configurations.
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│  example-app  (Spring Boot fat JAR, embedded server)               │
+│                                                                    │
+│   depends on ──▶ backend-core ──▶ serves the web shell at /        │
+│                    │               serves GET /api/plugins         │
+│                    │                                               │
+│   depends on ──▶ example plugin (ONE jar) ─┬─ /api/example/**      │
+│                                            └─ /glimpse/plugins/...  │
+│                                               example/plugin.js     │
+└──────────────────────────────────────────────────────────────────┘
+
+Runtime flow:
+  browser → GET /            → shell (from backend-core jar)
+          → GET /api/plugins → [{ id, name, version, entry }]   (auto-discovered)
+          → import(entry)    → plugin.js (from the plugin jar)
+          → mount()          → plugin UI calls GET /api/example/ping (same jar)
+```
+
+## Modules
+
+| Module | Type | What it is |
+| --- | --- | --- |
+| `backend/core` | Gradle `java-library` JAR | The plugin **host**: `/api/plugins` endpoint + the bundled web **shell** served at `/`. |
+| `frontend/core` (`@glimpse/frontend-core`) | pnpm/Vite library | The host runtime (`createPluginHost`) and the plugin authoring API (`definePlugin`) + shared TS types. |
+| `frontend/shell` (`@glimpse/shell`) | pnpm/Vite app | The host HTML page. Built and bundled into `backend-core`'s static resources. |
+| `plugins/example` | Gradle `java-library` JAR | An example plugin: backend controller/service **+** its compiled frontend, all in **one JAR**. |
+| `plugins/example/frontend` (`@glimpse/plugin-example-frontend`) | pnpm/Vite library | The example plugin's UI, built to a single self-contained `plugin.js`. |
+| `app/example-app` | Spring Boot fat JAR | The deliverable app. Selects `core` + `example` and packages an executable JAR with an embedded server. |
+
+```
+glimpse/
+├── settings.gradle.kts          # Gradle modules
+├── build.gradle.kts             # shared Java conventions + `pnpmInstall` task
+├── gradle/libs.versions.toml    # version catalog (Spring Boot 4.0.6)
+├── pnpm-workspace.yaml          # frontend workspace
+├── backend/core/                # host: java + (bundled) shell assets
+├── frontend/core/               # @glimpse/frontend-core  (host runtime + authoring API)
+├── frontend/shell/              # @glimpse/shell          (host page)
+├── plugins/example/             # one module → one JAR (backend + frontend)
+│   ├── src/main/java/...        #   controllers + services + auto-config
+│   └── frontend/                #   @glimpse/plugin-example-frontend
+└── app/example-app/             # Spring Boot fat JAR that composes them
+```
+
+## How the two plugin systems connect
+
+**Backend (unchanged from a normal Spring Boot plugin):** each plugin JAR lists
+its `@AutoConfiguration` class in
+`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
+Having the JAR on the classpath wires in its beans.
+
+**Frontend (the new part):** the plugin's auto-configuration also contributes a
+`FrontendPluginManifest` bean describing where its UI module lives:
+
+```java
+@Bean
+FrontendPluginManifest examplePluginManifest() {
+    return new FrontendPluginManifest(
+        "example", "Example Plugin", "0.1.0",
+        "/glimpse/plugins/example/plugin.js");   // served from THIS jar
+}
+```
+
+`backend-core` collects every such bean and serves the list at `/api/plugins`.
+The shell fetches that list and `import()`s each `entry` URL. Those URLs resolve
+to static resources packed under `META-INF/resources/...` **inside the plugin's
+own JAR**, which Spring Boot serves automatically. So the frontend extends itself
+by the same "put a JAR on the classpath" action as the backend.
+
+**The single-JAR trick** lives in each plugin's `build.gradle.kts`: a Gradle
+task runs the plugin's Vite build, then copies the output into the JAR's
+resources before packaging:
+
+```
+buildPluginFrontend (pnpm … build) → copyPluginFrontend → META-INF/resources/glimpse/plugins/example/plugin.js
+                                                         → processResources → jar
+```
+
+The consuming app needs **no pnpm at all** — the assets are already inside the
+dependency JARs.
+
+## Prerequisites
+
+- **JDK 25** (the configured default). No local JDK 25? See *Java version* below.
+- **Node 20+** and **pnpm 10+** (`corepack enable` will provide pnpm).
+- The Gradle wrapper (`./gradlew`) pins Gradle 9.5.1; no system Gradle needed.
+
+## Build & run
+
+```bash
+# 1. Install frontend deps once (Gradle also does this automatically).
+pnpm install
+
+# 2. Build everything and produce the runnable fat JAR.
+#    Gradle drives the Vite builds and bundles the assets into the JARs.
+./gradlew :app:example-app:bootJar
+
+# 3. Run it.
+java -jar app/example-app/build/libs/example-app.jar
+#   or: ./gradlew :app:example-app:bootRun
+```
+
+Then open <http://localhost:8080> — the shell loads, discovers the example
+plugin, imports its JS from the plugin JAR, and mounts a widget that calls the
+plugin's own backend.
+
+Quick API check:
+
+```bash
+curl http://localhost:8080/api/plugins        # [{"id":"example",...}]
+curl http://localhost:8080/api/example/ping    # {"message":"Hello from the example plugin!",...}
+```
+
+### Java version
+
+The project targets **Java 25** by default (`glimpse.javaVersion=25` in
+`gradle.properties`). The `foojay-resolver` plugin will auto-provision a JDK 25
+toolchain if one isn't installed. To build against a JDK you already have:
+
+```bash
+./gradlew build -Pglimpse.javaVersion=21
+```
+
+## Add your own plugin
+
+1. **Create a Gradle module** `plugins/<name>/` modeled on `plugins/example`
+   (copy its `build.gradle.kts`, adjusting the `--filter` name and the
+   `pluginAssetPath`). Add `include(":plugins:<name>")` to `settings.gradle.kts`.
+2. **Backend:** add your `@RestController`/services and an `@AutoConfiguration`
+   that also exposes a `FrontendPluginManifest` bean. List the auto-config in
+   `META-INF/spring/...AutoConfiguration.imports`.
+3. **Frontend:** create `plugins/<name>/frontend/` as a workspace package
+   (`@glimpse/plugin-<name>-frontend`) whose `src/index.ts` does
+   `export default definePlugin({ id, mount })`. It is picked up automatically by
+   the `plugins/*/frontend` glob in `pnpm-workspace.yaml`.
+4. **Use it:** add `implementation(project(":plugins:<name>"))` to
+   `app/example-app/build.gradle.kts` (or any consumer app). Done — backend and
+   UI both light up.
+
+## Tech stack
+
+- Java 25 · Spring Boot 4.0.6 (Spring Framework 7) · Gradle 9.5.1 (wrapper)
+- TypeScript 5.9 · Vite 6 · pnpm workspaces
