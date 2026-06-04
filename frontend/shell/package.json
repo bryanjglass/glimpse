@@ -1,0 +1,17 @@
+{
+  "name": "@glimpse/shell",
+  "version": "0.1.0",
+  "description": "Glimpse web shell: the host page that boots the plugin host and is served by backend-core.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "@glimpse/frontend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^6.3.1"
+  }
+}

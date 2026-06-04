@@ -1,0 +1,16 @@
+{
+  "name": "@glimpse/plugin-example-frontend",
+  "version": "0.1.0",
+  "description": "Frontend half of the example plugin. Built to a single self-contained ES module.",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@glimpse/frontend-core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^6.3.1"
+  }
+}
