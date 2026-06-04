@@ -46,7 +46,7 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 @Suppress("UNCHECKED_CAST")
-val pnpmInstall = rootProject.extra["pnpmInstallTask"] as TaskProvider<Exec>
+val buildFrontendCore = rootProject.extra["buildFrontendCoreTask"] as TaskProvider<Exec>
 val pnpmCommand = rootProject.extra["pnpmCommand"] as String
 
 val pluginId = project.name
@@ -59,7 +59,8 @@ val generatedFrontend = layout.buildDirectory.dir("generated/frontend")
 val buildPluginFrontend = tasks.register<Exec>("buildPluginFrontend") {
     group = "frontend"
     description = "Builds the $pnpmFilter ES module with Vite."
-    dependsOn(pnpmInstall)
+    // The plugin frontend imports @glimpse/frontend-core, so build it first.
+    dependsOn(buildFrontendCore)
     workingDir = rootProject.projectDir
     commandLine(pnpmCommand, "--filter", pnpmFilter, "build")
 

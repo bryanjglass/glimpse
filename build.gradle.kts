@@ -50,6 +50,29 @@ val pnpmInstall = tasks.register<Exec>("pnpmInstall") {
 extra["pnpmInstallTask"] = pnpmInstall
 extra["pnpmCommand"] = pnpmCommand
 
+// Build @glimpse/frontend-core first. Both the shell and every plugin frontend
+// import it as a workspace dependency and resolve it to its built `dist/`, so
+// it must exist before any of those Vite builds run. (`pnpm --filter <pkg>`
+// builds only that package, not its dependencies, so this can't be left
+// implicit.) The per-module frontend tasks depend on this.
+val frontendCoreDir = rootProject.file("frontend/core")
+val buildFrontendCore = tasks.register<Exec>("buildFrontendCore") {
+    group = "frontend"
+    description = "Builds @glimpse/frontend-core, the shared host runtime + authoring API."
+    dependsOn(pnpmInstall)
+    workingDir = rootDir
+    commandLine(pnpmCommand, "--filter", "@glimpse/frontend-core", "build")
+    environment("CI", "true")
+
+    inputs.dir(frontendCoreDir.resolve("src"))
+    inputs.file(frontendCoreDir.resolve("package.json"))
+    inputs.file(frontendCoreDir.resolve("vite.config.ts"))
+    inputs.file(frontendCoreDir.resolve("tsconfig.json"))
+    inputs.file(rootProject.file("tsconfig.base.json"))
+    outputs.dir(frontendCoreDir.resolve("dist"))
+}
+extra["buildFrontendCoreTask"] = buildFrontendCore
+
 subprojects {
     repositories {
         mavenCentral()

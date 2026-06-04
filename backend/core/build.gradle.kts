@@ -23,7 +23,7 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 @Suppress("UNCHECKED_CAST")
-val pnpmInstall = rootProject.extra["pnpmInstallTask"] as TaskProvider<Exec>
+val buildFrontendCore = rootProject.extra["buildFrontendCoreTask"] as TaskProvider<Exec>
 val pnpmCommand = rootProject.extra["pnpmCommand"] as String
 
 val shellDir = rootProject.file("frontend/shell")
@@ -32,7 +32,8 @@ val generatedFrontend = layout.buildDirectory.dir("generated/frontend")
 val buildShell = tasks.register<Exec>("buildShell") {
     group = "frontend"
     description = "Builds the @glimpse/shell host page with Vite."
-    dependsOn(pnpmInstall)
+    // The shell imports @glimpse/frontend-core, so it must be built first.
+    dependsOn(buildFrontendCore)
     workingDir = rootProject.projectDir
     commandLine(pnpmCommand, "--filter", "@glimpse/shell", "build")
 
