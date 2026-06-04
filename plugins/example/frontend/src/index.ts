@@ -1,4 +1,8 @@
-import { definePlugin, type PluginContext } from "@glimpse/frontend-core";
+import {
+  acceptPluginUpdate,
+  definePlugin,
+  type PluginContext,
+} from "@glimpse/frontend-core";
 
 interface Greeting {
   message: string;
@@ -44,3 +48,11 @@ export default definePlugin({
     return () => button.removeEventListener("click", onClick);
   },
 });
+
+// Dev-only: make this plugin a self-accepting HMR boundary so edits remount it
+// in place (disposing the old instance and re-running mount) without a full
+// page reload. The literal `import.meta.hot.accept` is what tells Vite this
+// module is its own boundary; the actual remount is handled by the host.
+if (import.meta.hot) {
+  import.meta.hot.accept((module) => acceptPluginUpdate(module?.default));
+}

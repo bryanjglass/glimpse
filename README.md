@@ -158,7 +158,10 @@ Open <http://localhost:5173>. What happens:
   classpath, decides what's installed.
 - In dev the shell loads each plugin's code from its **workspace TypeScript
   source** (via a `import.meta.glob` over `plugins/*/frontend/src`) instead of
-  the built `plugin.js`, so editing a plugin's UI hot-reloads it.
+  the built `plugin.js`.
+- Editing a plugin **hot-swaps it in place** — no full page reload. Each plugin
+  is a self-accepting HMR boundary; on change the host disposes the running
+  instance and re-mounts the updated plugin into the same container.
 - `pnpm dev` also runs `@glimpse/frontend-core` in watch mode, so changes to the
   host runtime / authoring API are picked up too.
 
@@ -167,9 +170,25 @@ passes a source-loading implementation when `import.meta.env.DEV` is set and
 falls back to the production "import the JAR-served URL" path otherwise — see
 `frontend/shell/src/main.ts` and `createPluginHost` in `frontend/core`.
 
-> Note: plugin edits currently trigger a fast reload-and-remount rather than
-> in-place component HMR (the host mounts plugins imperatively). Shell and
-> frontend-core edits are true HMR.
+### Plugin hot-swap
+
+Each plugin opts into in-place HMR with a few lines at the bottom of its
+`src/index.ts`:
+
+```ts
+if (import.meta.hot) {
+  import.meta.hot.accept((module) => acceptPluginUpdate(module?.default));
+}
+```
+
+The literal `import.meta.hot.accept` makes Vite treat the plugin as its own HMR
+boundary, so updates stop there instead of cascading to a page reload.
+`acceptPluginUpdate` (from `@glimpse/frontend-core`) looks the plugin up in the
+host's live registry, runs its teardown, clears its container, and re-mounts the
+new version. It works because in dev the shell and every plugin share a single
+`@glimpse/frontend-core` module instance — so the registry is one shared object.
+In production `import.meta.hot` is undefined, so this block (and the import) are
+dropped from the bundle entirely.
 
 ## Add your own plugin
 
@@ -191,7 +210,9 @@ falls back to the production "import the JAR-served URL" path otherwise — see
 3. **Frontend:** create `plugins/<name>/frontend/` as a workspace package
    (`@glimpse/plugin-<name>-frontend`) whose `src/index.ts` does
    `export default definePlugin({ id, mount })`. It is picked up automatically by
-   the `plugins/*/frontend` glob in `pnpm-workspace.yaml`.
+   the `plugins/*/frontend` glob in `pnpm-workspace.yaml`. Optionally add the
+   `import.meta.hot.accept` snippet (see *Plugin hot-swap* above) for in-place
+   HMR.
 4. **Use it:** add `implementation(project(":plugins:<name>"))` to
    `app/example-app/build.gradle.kts` (or any consumer app). Done — backend and
    UI both light up.

@@ -1,4 +1,8 @@
-import { definePlugin, type PluginContext } from "@glimpse/frontend-core";
+import {
+  acceptPluginUpdate,
+  definePlugin,
+  type PluginContext,
+} from "@glimpse/frontend-core";
 
 interface ServerTime {
   iso: string;
@@ -55,3 +59,9 @@ export default definePlugin({
     };
   },
 });
+
+// Dev-only: self-accepting HMR boundary so edits remount this plugin in place
+// (clearing the old interval via its teardown) without a full page reload.
+if (import.meta.hot) {
+  import.meta.hot.accept((module) => acceptPluginUpdate(module?.default));
+}

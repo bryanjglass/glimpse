@@ -33,6 +33,50 @@ export interface LoadedPlugin {
   dispose?: () => void;
 }
 
+/** A currently-mounted plugin, tracked so it can be hot-swapped in dev. */
+interface MountedPlugin {
+  container: HTMLElement;
+  context: PluginContext;
+  plugin: GlimpsePlugin;
+  dispose?: () => void;
+}
+
+// Registry of live plugin instances, keyed by plugin id. In dev, the shell and
+// every plugin import the same @glimpse/frontend-core module instance, so this
+// is a shared singleton that acceptPluginUpdate() can reach into to remount a
+// plugin in place. In prod it is simply populated once at startup.
+const mountedPlugins = new Map<string, MountedPlugin>();
+
+/** Mount a plugin into its container and record it in the registry. */
+function mountPlugin(instance: MountedPlugin): void {
+  const dispose = instance.plugin.mount(instance.container, instance.context);
+  instance.dispose = typeof dispose === "function" ? dispose : undefined;
+  mountedPlugins.set(instance.plugin.id, instance);
+}
+
+/**
+ * Hot-swap a plugin in place, without a full page reload.
+ *
+ * Called from a plugin module's own `import.meta.hot.accept` handler during
+ * development: it tears down the running instance and re-mounts the updated
+ * plugin into the same container with the same context. No-op if the plugin
+ * isn't currently mounted (a normal load will pick it up instead).
+ */
+export function acceptPluginUpdate(next: GlimpsePlugin | undefined): void {
+  if (!next) {
+    return;
+  }
+  const instance = mountedPlugins.get(next.id);
+  if (!instance) {
+    return;
+  }
+  instance.context.log(`Hot-swapping plugin "${next.id}"`);
+  instance.dispose?.();
+  instance.container.replaceChildren();
+  instance.plugin = next;
+  mountPlugin(instance);
+}
+
 /**
  * Boot the plugin host:
  *   1. Ask the backend which plugins are installed (it knows because each
@@ -86,11 +130,14 @@ export async function createPluginHost(
       container.dataset.pluginId = plugin.id;
       options.root.appendChild(container);
 
-      const dispose = plugin.mount(container, context);
+      const instance: MountedPlugin = { container, context, plugin };
+      mountPlugin(instance);
       loaded.push({
         manifest: entry,
         plugin,
-        dispose: typeof dispose === "function" ? dispose : undefined,
+        get dispose() {
+          return instance.dispose;
+        },
       });
       context.log(`Mounted plugin "${entry.id}" (${entry.version})`);
     } catch (error) {
