@@ -11,6 +11,19 @@ export interface PluginHostOptions {
   manifestUrl?: string;
   /** Lets the embedder override or extend the context handed to plugins. */
   context?: Partial<PluginContext>;
+  /**
+   * Overrides how a plugin's module is loaded. Defaults to importing
+   * `entry.entry` — the production URL served from the plugin's JAR.
+   *
+   * The dev server uses this to load plugin code from workspace source instead,
+   * so Vite can hot-reload it. Discovery (the manifest) is unchanged either way.
+   */
+  loadModule?: (entry: PluginManifestEntry) => Promise<PluginModule>;
+}
+
+/** Shape of a plugin's ES module: a default-exported {@link GlimpsePlugin}. */
+export interface PluginModule {
+  default?: GlimpsePlugin;
 }
 
 export interface LoadedPlugin {
@@ -51,14 +64,17 @@ export async function createPluginHost(
   }
   const manifest = (await response.json()) as PluginManifestEntry[];
 
+  const loadModule =
+    options.loadModule ??
+    // @vite-ignore: the URL is only known at runtime and is served by the
+    // plugin's JAR, so it must not be resolved/bundled at build time.
+    ((entry: PluginManifestEntry) =>
+      import(/* @vite-ignore */ entry.entry) as Promise<PluginModule>);
+
   const loaded: LoadedPlugin[] = [];
   for (const entry of manifest) {
     try {
-      // @vite-ignore: the URL is only known at runtime and is served by the
-      // plugin's JAR, so it must not be resolved/bundled at build time.
-      const module = (await import(/* @vite-ignore */ entry.entry)) as {
-        default?: GlimpsePlugin;
-      };
+      const module = await loadModule(entry);
       const plugin = module.default;
       if (!plugin || typeof plugin.mount !== "function") {
         context.log(`Skipping ${entry.id}: module has no default GlimpsePlugin export`);

@@ -136,6 +136,40 @@ toolchain if one isn't installed. To build against a JDK you already have:
 ./gradlew build -Pglimpse.javaVersion=21
 ```
 
+## Develop with hot reload (HMR)
+
+For day-to-day frontend work you don't want to rebuild a JAR on every keystroke.
+Run the backend and the Vite dev server side by side:
+
+```bash
+# Terminal 1 — backend API + plugin discovery on :8080
+./gradlew :app:example-app:bootRun
+
+# Terminal 2 — shell dev server on :5173 with HMR (proxies /api to :8080)
+pnpm dev
+```
+
+Open <http://localhost:5173>. What happens:
+
+- The shell is served by Vite with **hot module replacement**.
+- It still calls `/api/plugins` (proxied to the backend), so **plugin discovery
+  is identical to production** — the backend, with the plugin JARs on its
+  classpath, decides what's installed.
+- In dev the shell loads each plugin's code from its **workspace TypeScript
+  source** (via a `import.meta.glob` over `plugins/*/frontend/src`) instead of
+  the built `plugin.js`, so editing a plugin's UI hot-reloads it.
+- `pnpm dev` also runs `@glimpse/frontend-core` in watch mode, so changes to the
+  host runtime / authoring API are picked up too.
+
+The dev-vs-prod swap is a single seam: the host's `loadModule` hook. The shell
+passes a source-loading implementation when `import.meta.env.DEV` is set and
+falls back to the production "import the JAR-served URL" path otherwise — see
+`frontend/shell/src/main.ts` and `createPluginHost` in `frontend/core`.
+
+> Note: plugin edits currently trigger a fast reload-and-remount rather than
+> in-place component HMR (the host mounts plugins imperatively). Shell and
+> frontend-core edits are true HMR.
+
 ## Add your own plugin
 
 1. **Create a Gradle module** `plugins/<name>/` modeled on `plugins/example`
