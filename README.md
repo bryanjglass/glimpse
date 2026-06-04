@@ -45,6 +45,7 @@ Runtime flow:
 glimpse/
 ├── settings.gradle.kts          # Gradle modules
 ├── build.gradle.kts             # shared Java conventions + `pnpmInstall` task
+├── buildSrc/                     # glimpse.plugin-module convention plugin
 ├── gradle/libs.versions.toml    # version catalog (Spring Boot 4.0.6)
 ├── pnpm-workspace.yaml          # frontend workspace
 ├── backend/core/                # host: java + (bundled) shell assets
@@ -172,9 +173,18 @@ falls back to the production "import the JAR-served URL" path otherwise — see
 
 ## Add your own plugin
 
-1. **Create a Gradle module** `plugins/<name>/` modeled on `plugins/example`
-   (copy its `build.gradle.kts`, adjusting the `--filter` name and the
-   `pluginAssetPath`). Add `include(":plugins:<name>")` to `settings.gradle.kts`.
+1. **Create a Gradle module** `plugins/<name>/` whose entire build script is:
+
+   ```kotlin
+   // plugins/<name>/build.gradle.kts
+   plugins { id("glimpse.plugin-module") }
+   ```
+
+   That convention plugin (in `buildSrc`) wires the Spring dependencies and the
+   frontend build/bundle steps. The module name is the plugin id: it derives the
+   pnpm package built (`@glimpse/plugin-<name>-frontend`) and the asset path
+   (`META-INF/resources/glimpse/plugins/<name>`). Add `include(":plugins:<name>")`
+   to `settings.gradle.kts`.
 2. **Backend:** add your `@RestController`/services and an `@AutoConfiguration`
    that also exposes a `FrontendPluginManifest` bean. List the auto-config in
    `META-INF/spring/...AutoConfiguration.imports`.
