@@ -18,36 +18,19 @@ dependencies {
 }
 
 // ---------------------------------------------------------------------------
-// Frontend: build the web shell and bundle it into this JAR's static resources
-// so backend-core serves the host page at `/`.
+// Frontend: bundle the web shell into this JAR's static resources so
+// backend-core serves the host page at `/`. The shell is built by the root
+// `buildShell` task (which owns the hermetic Node/pnpm toolchain); here we just
+// copy its output into the JAR.
 // ---------------------------------------------------------------------------
-
-@Suppress("UNCHECKED_CAST")
-val buildFrontendCore = rootProject.extra["buildFrontendCoreTask"] as TaskProvider<Exec>
-val pnpmCommand = rootProject.extra["pnpmCommand"] as String
 
 val shellDir = rootProject.file("frontend/shell")
 val generatedFrontend = layout.buildDirectory.dir("generated/frontend")
 
-val buildShell = tasks.register<Exec>("buildShell") {
-    group = "frontend"
-    description = "Builds the @glimpse/shell host page with Vite."
-    // The shell imports @glimpse/frontend-core, so it must be built first.
-    dependsOn(buildFrontendCore)
-    workingDir = rootProject.projectDir
-    commandLine(pnpmCommand, "--filter", "@glimpse/shell", "build")
-
-    inputs.dir(shellDir.resolve("src"))
-    inputs.file(shellDir.resolve("index.html"))
-    inputs.file(shellDir.resolve("vite.config.ts"))
-    inputs.file(shellDir.resolve("package.json"))
-    outputs.dir(shellDir.resolve("dist"))
-}
-
 val copyShell = tasks.register<Copy>("copyShell") {
     group = "frontend"
     description = "Copies the built shell into static resources served at `/`."
-    dependsOn(buildShell)
+    dependsOn(rootProject.tasks.named("buildShell"))
     from(shellDir.resolve("dist"))
     // Spring Boot serves classpath:/static/** automatically; index.html becomes
     // the welcome page.

@@ -44,7 +44,7 @@ Runtime flow:
 ```
 glimpse/
 ├── settings.gradle.kts          # Gradle modules
-├── build.gradle.kts             # shared Java conventions + `pnpmInstall` task
+├── build.gradle.kts             # Java conventions + hermetic Node/pnpm + frontend build tasks
 ├── buildSrc/                     # glimpse.plugin-module convention plugin
 ├── gradle/libs.versions.toml    # version catalog (Spring Boot 4.0.6)
 ├── pnpm-workspace.yaml          # frontend workspace
@@ -97,20 +97,22 @@ dependency JARs.
 ## Prerequisites
 
 - **JDK 25** (the configured default). No local JDK 25? See *Java version* below.
-- **Node 20+** and **pnpm 10+** (`corepack enable` will provide pnpm).
 - The Gradle wrapper (`./gradlew`) pins Gradle 9.5.1; no system Gradle needed.
+- **No Node or pnpm required to build.** The build is hermetic: the
+  [node-gradle](https://github.com/node-gradle/gradle-node-plugin) plugin
+  downloads a pinned Node and pnpm into `.gradle/` and runs them with absolute
+  paths, so it never depends on a system install or your shell/IDE `PATH`.
+  (Node + pnpm via `corepack` are only needed for the optional `pnpm dev` HMR
+  loop below.)
 
 ## Build & run
 
 ```bash
-# 1. Install frontend deps once (Gradle also does this automatically).
-pnpm install
-
-# 2. Build everything and produce the runnable fat JAR.
-#    Gradle drives the Vite builds and bundles the assets into the JARs.
+# Build everything and produce the runnable fat JAR. Gradle downloads Node/pnpm
+# on first run, drives the Vite builds, and bundles the assets into the JARs.
 ./gradlew :app:example-app:bootJar
 
-# 3. Run it.
+# Run it.
 java -jar app/example-app/build/libs/example-app.jar
 #   or: ./gradlew :app:example-app:bootRun
 ```
@@ -221,3 +223,5 @@ dropped from the bundle entirely.
 
 - Java 25 · Spring Boot 4.0.6 (Spring Framework 7) · Gradle 9.5.1 (wrapper)
 - TypeScript 5.9 · Vite 6 · pnpm workspaces
+- Hermetic frontend toolchain via node-gradle 7.1.0 (pinned Node 22 + pnpm 10,
+  downloaded by Gradle — no system Node/pnpm needed to build)
