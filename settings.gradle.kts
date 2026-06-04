@@ -19,5 +19,8 @@ include(":backend:core")
 // the compiled frontend assets that extend the UI.
 include(":plugins:example")
 
+// A second plugin, to show plugins compose: the app picks up both.
+include(":plugins:time")
+
 // An example application: a Spring Boot fat JAR that selects core + plugins.
 include(":app:example-app")

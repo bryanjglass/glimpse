@@ -37,7 +37,9 @@ Runtime flow:
 | `frontend/shell` (`@glimpse/shell`) | pnpm/Vite app | The host HTML page. Built and bundled into `backend-core`'s static resources. |
 | `plugins/example` | Gradle `java-library` JAR | An example plugin: backend controller/service **+** its compiled frontend, all in **one JAR**. |
 | `plugins/example/frontend` (`@glimpse/plugin-example-frontend`) | pnpm/Vite library | The example plugin's UI, built to a single self-contained `plugin.js`. |
-| `app/example-app` | Spring Boot fat JAR | The deliverable app. Selects `core` + `example` and packages an executable JAR with an embedded server. |
+| `plugins/time` | Gradle `java-library` JAR | A second plugin (a server-synced live clock), to show plugins compose. |
+| `plugins/time/frontend` (`@glimpse/plugin-time-frontend`) | pnpm/Vite library | The time plugin's UI module. |
+| `app/example-app` | Spring Boot fat JAR | The deliverable app. Selects `core` + both plugins and packages an executable JAR with an embedded server. |
 
 ```
 glimpse/
@@ -119,8 +121,9 @@ plugin's own backend.
 Quick API check:
 
 ```bash
-curl http://localhost:8080/api/plugins        # [{"id":"example",...}]
+curl http://localhost:8080/api/plugins        # [{"id":"example",...},{"id":"time",...}]
 curl http://localhost:8080/api/example/ping    # {"message":"Hello from the example plugin!",...}
+curl http://localhost:8080/api/time/now        # {"iso":"...","zone":"...","epochMillis":...}
 ```
 
 ### Java version

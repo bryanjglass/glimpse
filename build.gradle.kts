@@ -41,6 +41,7 @@ val pnpmInstall = tasks.register<Exec>("pnpmInstall") {
         rootProject.file("frontend/core/package.json"),
         rootProject.file("frontend/shell/package.json"),
         rootProject.file("plugins/example/frontend/package.json"),
+        rootProject.file("plugins/time/frontend/package.json"),
     )
     outputs.dir(rootProject.file("node_modules"))
 }

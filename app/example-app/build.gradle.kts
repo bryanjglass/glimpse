@@ -12,6 +12,7 @@ dependencies {
     // Auto-configuration wires everything together at startup.
     implementation(project(":backend:core"))
     implementation(project(":plugins:example"))
+    implementation(project(":plugins:time"))
 
     testImplementation(libs.spring.boot.starter.test)
 }

@@ -50,6 +50,19 @@ importers:
         specifier: ^6.3.1
         version: 6.4.3
 
+  plugins/time/frontend:
+    dependencies:
+      '@glimpse/frontend-core':
+        specifier: workspace:*
+        version: link:../../../frontend/core
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vite:
+        specifier: ^6.3.1
+        version: 6.4.3
+
 packages:
 
   '@esbuild/aix-ppc64@0.25.12':
