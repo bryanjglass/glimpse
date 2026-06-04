@@ -2,6 +2,11 @@
 [versions]
 # Spring Boot 4.x (Spring Framework 7) is the baseline that supports Java 25.
 springBoot = "4.0.6"
+# Hermetic frontend toolchain: Gradle downloads this Node, and pnpm is pinned
+# via the node plugin, so the build never depends on a system pnpm/PATH.
+gradleNode = "7.1.0"
+node = "22.22.3"
+pnpm = "10.33.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
@@ -11,3 +16,5 @@ spring-boot-configuration-processor = { module = "org.springframework.boot:sprin
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
+# Note: the node plugin (gradleNode) is applied via buildSrc, not as a catalog
+# plugin alias, so it is intentionally not listed here.

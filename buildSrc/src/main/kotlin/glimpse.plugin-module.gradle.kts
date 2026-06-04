@@ -1,3 +1,4 @@
+import com.github.gradle.node.pnpm.task.PnpmTask
 import org.gradle.api.artifacts.VersionCatalogsExtension
 
 /**
@@ -45,10 +46,6 @@ dependencies {
 // backend code and the compiled JS the frontend needs to extend the UI.
 // ---------------------------------------------------------------------------
 
-@Suppress("UNCHECKED_CAST")
-val pnpmInstall = rootProject.extra["pnpmInstallTask"] as TaskProvider<Exec>
-val pnpmCommand = rootProject.extra["pnpmCommand"] as String
-
 val pluginId = project.name
 val pnpmFilter = "@glimpse/plugin-$pluginId-frontend"
 val pluginAssetPath = "META-INF/resources/glimpse/plugins/$pluginId"
@@ -56,12 +53,16 @@ val pluginAssetPath = "META-INF/resources/glimpse/plugins/$pluginId"
 val frontendDir = projectDir.resolve("frontend")
 val generatedFrontend = layout.buildDirectory.dir("generated/frontend")
 
-val buildPluginFrontend = tasks.register<Exec>("buildPluginFrontend") {
+// The actual pnpm build runs in the ROOT project, which owns the single
+// hermetic Node/pnpm install (the node plugin is applied there). This plugin
+// module only copies the result into its JAR. `buildFrontendCore` is built
+// first because the plugin frontend imports @glimpse/frontend-core.
+val buildPluginFrontend = rootProject.tasks.register<PnpmTask>("buildFrontend_$pluginId") {
     group = "frontend"
     description = "Builds the $pnpmFilter ES module with Vite."
-    dependsOn(pnpmInstall)
-    workingDir = rootProject.projectDir
-    commandLine(pnpmCommand, "--filter", pnpmFilter, "build")
+    dependsOn(rootProject.tasks.named("buildFrontendCore"))
+    environment.put("CI", "true")
+    args.set(listOf("--filter", pnpmFilter, "build"))
 
     inputs.dir(frontendDir.resolve("src"))
     inputs.file(frontendDir.resolve("vite.config.ts"))
